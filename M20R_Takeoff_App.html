@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DebAir Intl Airlines - M20R Takeoff Performance</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href='data:application/json;base64,eyJuYW1lIjoiRGViQWlyIE0yMFJIIFRha2VvZmYgUGVyZm9ybWFuY2UiLCJzaG9ydF9uYW1lIjoiRGViQWlyIE0yMFJIICIsInN0YXJ0X3VybCI6Ii4iLCJkaXNwbGF5Ijoic3RhbmRhbG9uZSIsImJhY2tncm91bmRfY29sb3IiOiIjMGYxNzJhIiwidGhlbWVfY29sb3IiOiIjMjU2M2ViIiwiaWNvbnMiOlt7InNyYyI6Imh0dHBzOi8vd3d3Lmdvb2dsZS5jb20vaW1hZ2VzL2ljb25zL3Bob25lXzE5Mi5wbmcifV19'>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#f7f9fc;color:#0f172a}
+header{background:#0f172a;color:white;padding:16px 20px;display:flex;align-items:center;justify-content:space-between}
+header .left{display:flex;align-items:center;gap:12px}
+header img{height:36px}
+.container{max-width:900px;margin:24px auto;padding:0 20px}
+.card{background:white;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.08);padding:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+input,select{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px}
+.result{background:#0f172a;color:white;border-radius:12px;padding:16px;margin-top:20px}
+.result h3{margin:0 0 8px}
+.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.row:last-child{border:0}
+small{color:#94a3b8}
+button.install{background:#2563eb;color:white;border:0;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+button.install:disabled{opacity:.5;cursor:not-allowed}
+</style>
+</head>
+<body>
+<header>
+<div class="left">
+<img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Mooney_M20_Rover.jpg/320px-Mooney_M20_Rover.jpg" alt="logo">
+<div><strong>DebAir Intl Airlines</strong><br><small style="color:#cbd5e1">Mooney M20R Takeoff Performance Calculator</small></div>
+</div>
+<button id="installBtn" class="install" disabled>Install App</button>
+</header>
+<div class="container">
+<div class="card">
+<h2>M20R Takeoff over 50 ft - POH Approximation</h2>
+<div class="grid">
+<div><label for="indicatedAlt">Indicated Altitude, ft</label><input id="indicatedAlt" type="number" value="2000"></div>
+<div><label for="oat">OAT, °C</label><input id="oat" type="number" value="21"></div>
+<div><label for="altimeter">Altimeter Setting, inHg</label><input id="altimeter" type="number" step="0.01" value="29.92"></div>
+<div><label for="weight">Aircraft Weight, lb</label><input id="weight" type="number" value="2400"></div>
+<div><label for="wind">Wind, knots</label><input id="wind" type="number" value="8"></div>
+<div><label for="windDir">Wind Direction</label>
+<select id="windDir">
+<option value="1">Headwind</option>
+<option value="-1">Tailwind</option>
+</select></div>
+<div><label for="slope">Runway Slope, %</label><input id="slope" type="number" value="0"></div>
+</div>
+<div class="result">
+<h3>Results</h3>
+<div class="row"><span>Pressure Altitude</span><span id="pressureAltOut">—</span></div>
+<div class="row"><span>Density Altitude</span><span id="densityAltOut">—</span></div>
+<div class="row"><span>Base Distance</span><span id="baseDistOut">—</span></div>
+<div class="row"><span>Wind Corrected</span><span id="windDistOut">—</span></div>
+<div class="row"><span>Estimated Takeoff over 50 ft</span><span id="takeoffOut" style="font-weight:700">—</span></div>
+<small style="display:block;margin-top:8px">Approximation only. Verify with official POH before flight.</small>
+</div>
+</div>
+</div>
+
+<script>
+// PWA Service Worker via Blob
+if('serviceWorker' in navigator){
+  const swCode = `
+    const CACHE = 'debaim20r-v1';
+    self.addEventListener('install', e=>{
+      e.waitUntil(caches.open(CACHE).then(c=>c.addAll([location.href])));
+    });
+    self.addEventListener('fetch', e=>{
+      e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));
+    });
+  `;
+  const blob = new Blob([swCode], {type:'application/javascript'});
+  const swUrl = URL.createObjectURL(blob);
+  navigator.serviceWorker.register(swUrl);
+}
+
+// Install prompt handling
+let deferredPrompt;
+const installBtn = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.disabled = false;
+});
+installBtn.addEventListener('click', async ()=>{
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  installBtn.disabled = true;
+});
+
+const getNum = id => {
+  const v = document.getElementById(id).value.trim();
+  return v === '' ? NaN : parseFloat(v);
+};
+
+function calc(){
+  const indicatedAlt = getNum('indicatedAlt');
+  const oat = getNum('oat');
+  const altSet = getNum('altimeter');
+  const weight = getNum('weight');
+  const wind = getNum('wind');
+  const windDir = parseInt(document.getElementById('windDir').value,10);
+  const slope = getNum('slope');
+  if([indicatedAlt,oat,altSet,weight].some(isNaN)){ return; }
+  const pressureAlt = indicatedAlt + (29.92 - altSet) * 1000;
+  const isaTemp = 15 - pressureAlt / 1000 * 2;
+  const densityAlt = pressureAlt + (oat - isaTemp) * 120;
+  const baseDist = 1050 + (weight - 2050) / 50 * 30;
+  const windCorrected = baseDist * (1 + densityAlt / 1000 * 0.07) - wind * windDir * 50;
+  const takeoff = windCorrected * (1 + slope * 0.015);
+  document.getElementById('pressureAltOut').textContent = Math.round(pressureAlt) + ' ft';
+  document.getElementById('densityAltOut').textContent = Math.round(densityAlt) + ' ft';
+  document.getElementById('baseDistOut').textContent = Math.round(baseDist) + ' ft';
+  document.getElementById('windDistOut').textContent = Math.round(windCorrected) + ' ft';
+  document.getElementById('takeoffOut').textContent = Math.round(takeoff) + ' ft';
+}
+['indicatedAlt','oat','altimeter','weight','wind','windDir','slope'].forEach(id=>{
+  const el = document.getElementById(id);
+  el.addEventListener('input', calc);
+  el.addEventListener('change', calc);
+});
+calc();
+</script>
+</body>
+</html>
