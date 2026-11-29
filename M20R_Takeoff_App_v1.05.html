@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DebAir Intl Airlines - M20R Takeoff Performance</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--blue:#2563eb;--blue-600:#1d4ed8;--blue-100:#dbeafe;--border:#bfdbfe;--bg:#f1f5f9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:#0f172a}
+header{position:sticky;top:0;z-index:10;background:linear-gradient(90deg,#0f172a,#1e3a8a);color:white;border-bottom:4px solid var(--blue);display:flex}
+header .title{line-height:1.1}
+header .title strong{font-size:18px;font-weight:800}
+header .title small{color:#cbd5e1;font-size:12px}
+.container{max-width:980px;margin:0 auto;padding:22px 16px 140px;padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+.card{background:white;border:2px solid var(--border);border-radius:20px;box-shadow:0 10px 30px rgba(37,99,235,.08);padding:22px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(min-width:768px){.grid{grid-template-columns:repeat(3,1fr)}}
+.field{display:flex;flex-direction:column;gap:6px}
+label{font-weight:700;font-size:13px;color:#1e3a8a}
+input,select{width:100%;padding:14px 14px;border:2px solid var(--border);border-radius:12px;font-size:17px;background:#fff;-webkit-appearance:none}
+input:focus,select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.result{background:#0f172a;color:white;border-radius:16px;padding:20px;margin-top:24px;border:2px solid #1e3a8a}
+.result h3{margin:0 0 12px;color:#dbeafe;font-size:18px}
+.row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:16px}
+.row:last-child{border:0}
+small{color:#94a3b8;font-size:12px}
+</style>
+</head>
+<body>
+
+<header style="flex-direction:column;align-items:center;text-align:center;padding:16px 20px;padding-top:calc(16px + env(safe-area-inset-top))">
+  <div class="title">
+    <strong>DebAir Intl Airlines</strong><br>
+    <small>M20R Takeoff over 50 ft</small>
+  </div>
+  <img src="mooney_model.jpg" alt="Mooney_Model" style="margin-top:12px;height:80px;width:auto;max-width:90%;border-radius:12px;border:2px solid var(--blue-100);object-fit:cover">
+</header>
+
+<div class="container">
+<div class="card">
+<div class="grid">
+<div class="field"><label>Indicated Altitude, ft</label><input id="indicatedAlt" inputmode="decimal" value="2000"></div>
+<div class="field"><label>OAT, °C</label><input id="oat" inputmode="decimal" value="21"></div>
+<div class="field"><label>Altimeter, inHg</label><input id="altimeter" inputmode="decimal" step="0.01" value="29.92"></div>
+<div class="field"><label>Weight, lb</label><input id="weight" inputmode="decimal" value="2400"></div>
+<div class="field"><label>Wind, kt</label><input id="wind" inputmode="decimal" value="8"></div>
+<div class="field"><label>Wind Direction</label><select id="windDir"><option value="1">Headwind</option><option value="-1">Tailwind</option></select></div>
+<div class="field"><label>Runway Slope, %</label><input id="slope" type="text" inputmode="decimal" pattern="-?[0-9]*\.?[0-9]*" autocomplete="off" value="0" inputmode="decimal"></div>
+</div>
+<div class="result">
+<h3>Live Results</h3>
+<div class="row"><span>Pressure Altitude</span><span id="pressureAltOut">—</span></div>
+<div class="row"><span>Density Altitude</span><span id="densityAltOut">—</span></div>
+<div class="row"><span>Base Distance</span><span id="baseDistOut">—</span></div>
+<div class="row"><span>Wind Corrected</span><span id="windDistOut">—</span></div>
+<div class="row"><span>Estimated Takeoff over 50 ft</span><span id="takeoffOut" style="font-weight:800;color:#93c5fd">—</span></div>
+<small>Approximation only. Verify with official POH before flight.</small>
+</div>
+</div>
+</div>
+
+<script>
+const g=id=>document.getElementById(id);
+const getNum=id=>{const v=g(id).value.trim();const n=parseFloat(v);return isNaN(n)?NaN:n};
+function calc(){
+ const indicatedAlt=getNum('indicatedAlt'),oat=getNum('oat'),altSet=getNum('altimeter'),weight=getNum('weight');
+ const wind=getNum('wind'),windDir=parseInt(g('windDir').value,10),slope=getNum('slope');
+ if([indicatedAlt,oat,altSet,weight].some(isNaN))return;
+ const pressureAlt=indicatedAlt+(29.92-altSet)*1000;
+ const isaTemp=15-pressureAlt/1000*2;
+ const densityAlt=pressureAlt+(oat-isaTemp)*120;
+ const baseDist=1050+(weight-2050)/50*30;
+ const windCorrected=baseDist*(1+densityAlt/1000*0.07)-wind*windDir*50;
+ const takeoff=windCorrected*(1+slope*0.015);
+ g('pressureAltOut').textContent=Math.round(pressureAlt)+' ft';
+ g('densityAltOut').textContent=Math.round(densityAlt)+' ft';
+ g('baseDistOut').textContent=Math.round(baseDist)+' ft';
+ g('windDistOut').textContent=Math.round(windCorrected)+' ft';
+ g('takeoffOut').textContent=Math.round(takeoff)+' ft';
+}
+['indicatedAlt','oat','altimeter','weight','wind','windDir','slope'].forEach(id=>{g(id).addEventListener('input',calc);g(id).addEventListener('change',calc);});
+calc();
+</script>
+</body>
+</html>
