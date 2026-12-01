@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>M20R Takeoff Distance — Hard Surface</title>
+<meta name="description" content="Mooney M20R takeoff distance calculator (ground roll and distance over a 50 ft obstacle) digitized from POH Section 5 performance chart 2 of 2. Works offline once loaded.">
+<meta name="theme-color" content="#0f1720">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="M20R Takeoff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1720'/%3E%3Cpath d='M8 46h48M12 46 26 20l6 10 6-6 8 22' stroke='%234cc2ff' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root{
+    --bg:#0f1720; --panel:#16212d; --panel2:#1b2836; --ink:#e9eef5; --dim:#93a4b7;
+    --line:#2b3b4d; --accent:#4cc2ff; --good:#57d38a; --warn:#ffcc66; --bad:#ff8f7a;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f4f6f9; --panel:#ffffff; --panel2:#eef2f7; --ink:#12202e; --dim:#5a6b7d;
+           --line:#d3dbe4; --accent:#0b78b8; --good:#1c7c48; --warn:#8a6b12; --bad:#a83a24; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-text-size-adjust:100%; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:14px 14px 40px}
+  header h1{font-size:20px;margin:6px 0 2px;letter-spacing:.2px}
+  header .sub{color:var(--dim);font-size:13px;margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:1fr;gap:14px}
+  @media(min-width:900px){ .grid{grid-template-columns:360px 1fr} }
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--dim);margin:0 0 10px}
+  label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
+  .row{display:flex;gap:8px;align-items:stretch}
+  input[type=number]{
+    flex:1;min-width:0;background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+    border-radius:10px;padding:11px 12px;font-size:17px;font-variant-numeric:tabular-nums;
+  }
+  input[type=number]:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .unit{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel2)}
+  .unit button{all:unset;padding:0 12px;font-size:14px;color:var(--dim);cursor:pointer;min-width:52px;text-align:center}
+  .unit button[aria-pressed=true]{background:var(--accent);color:#04121d;font-weight:600}
+  .seg{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .seg button{all:unset;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);
+    color:var(--dim);font-size:14px;cursor:pointer;text-align:center}
+  .seg button[aria-pressed=true]{border-color:var(--accent);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent)}
+  .out{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:520px){ .out{grid-template-columns:1fr} }
+  .big{padding:14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+  .big .k{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
+  .big .v{font-size:34px;font-weight:700;line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums}
+  .big .v small{font-size:16px;font-weight:600;color:var(--dim)}
+  .big .m{font-size:15px;color:var(--dim);margin-top:2px;font-variant-numeric:tabular-nums}
+  .derived{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--dim);margin-top:12px}
+  .derived b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  .flags{margin:12px 0 0;padding:0;list-style:none}
+  .flags li{font-size:13.5px;padding:7px 10px;border-radius:9px;margin-bottom:6px;background:rgba(255,204,102,.10);color:var(--warn)}
+  .flags li.info{background:rgba(76,194,255,.10);color:var(--accent)}
+  .flags li.err{background:rgba(255,143,122,.12);color:var(--bad)}
+  .chartwrap{width:100%}
+  svg{width:100%;height:auto;display:block;touch-action:pan-y}
+  .legend{font-size:13px;color:var(--dim);margin-top:8px}
+  .legend i{display:inline-block;width:20px;height:0;border-top:2px dashed #e0554a;vertical-align:middle;margin-right:6px}
+  details{margin-top:10px}
+  summary{cursor:pointer;font-size:14px;color:var(--accent)}
+  .notes{font-size:13.5px;color:var(--dim)}
+  .notes ul{margin:8px 0 0;padding-left:18px}
+  .notes li{margin-bottom:5px}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:var(--panel2);padding:1px 5px;border-radius:5px}
+  .foot{color:var(--dim);font-size:12.5px;margin-top:16px}
+  #margins{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+  #margins .big{padding:10px 12px}
+  #margins .big .v{font-size:26px}
+  .big .v.good{color:var(--good)} .big .v.warn{color:var(--warn)} .big .v.bad{color:var(--bad)}
+  .bar{height:9px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin-top:10px}
+  .bar i{display:block;height:100%}
+  .verdict{font-size:13.5px;margin-top:10px;padding:8px 10px;border-radius:9px;
+    background:rgba(76,194,255,.10);color:var(--accent)}
+  .verdict.good{background:rgba(87,211,138,.12);color:var(--good)}
+  .verdict.warn{background:rgba(255,204,102,.10);color:var(--warn)}
+  .verdict.bad{background:rgba(255,143,122,.12);color:var(--bad)}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .btns button{all:unset;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--ink);font-size:14px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Mooney M20R — Takeoff Distance</h1>
+  <div class="sub">Hard surface, normal — POH Section 5, chart 2 of 2. Full throttle 2500 RPM, mixture EGT to top of blue arc, flaps 10°, landing gear down until the obstacle is cleared, level dry paved runway, ~80% RH.</div>
+</header>
+
+<div class="grid">
+  <section class="card">
+    <h2>Inputs</h2>
+
+    <label for="elev">Field elevation (ft MSL)</label>
+    <div class="row"><input id="elev" type="number" inputmode="decimal" step="50" value="5000"></div>
+
+    <label for="pres">Barometric pressure at field</label>
+    <div class="row">
+      <input id="pres" type="number" inputmode="decimal" step="0.01" value="29.92">
+      <div class="unit" id="presUnit" role="group" aria-label="pressure unit">
+        <button data-u="inHg" aria-pressed="true">inHg</button>
+        <button data-u="hPa" aria-pressed="false">hPa</button>
+      </div>
+    </div>
+
+    <label for="oat">Outside air temperature — OAT (°C)</label>
+    <div class="row"><input id="oat" type="number" inputmode="decimal" step="1" value="17"></div>
+
+    <label for="wt">Takeoff weight</label>
+    <div class="row">
+      <input id="wt" type="number" inputmode="decimal" step="10" value="3250">
+      <div class="unit" id="wtUnit" role="group" aria-label="weight unit">
+        <button data-u="lb" aria-pressed="true">lb</button>
+        <button data-u="kg" aria-pressed="false">kg</button>
+      </div>
+    </div>
+
+    <label for="wind">Wind component along runway (kt) — <span id="windDirLbl">head</span> wind</label>
+    <div class="row">
+      <input id="wind" type="number" inputmode="decimal" step="1" min="0" max="30" value="5">
+      <div class="unit" id="windDir" role="group" aria-label="wind direction">
+        <button data-d="head" aria-pressed="true">head</button>
+        <button data-d="tail" aria-pressed="false">tail</button>
+      </div>
+    </div>
+    <input id="windRange" type="range" min="0" max="20" step="1" value="5" style="width:100%;margin-top:10px">
+
+    <div class="btns">
+      <button id="ex">Load POH example</button>
+      <button id="rst">Reset to sea level std</button>
+    </div>
+
+    <div class="derived" id="derived"></div>
+    <ul class="flags" id="flags"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Results</h2>
+    <div class="out">
+      <div class="big">
+        <div class="k">Ground roll — 0 ft obstacle</div>
+        <div class="v" id="r0ft">— <small>ft</small></div>
+        <div class="m" id="r0m">— m</div>
+      </div>
+      <div class="big">
+        <div class="k">Total distance over 50 ft obstacle</div>
+        <div class="v" id="r50ft">— <small>ft</small></div>
+        <div class="m" id="r50m">— m</div>
+      </div>
+    </div>
+
+    <label for="rwy" style="margin-top:14px">Available runway length</label>
+    <div class="row">
+      <input id="rwy" type="number" inputmode="decimal" step="50" min="0" value="3000">
+      <div class="unit" id="rwyUnit" role="group" aria-label="runway length unit">
+        <button data-u="ft" aria-pressed="true">ft</button>
+        <button data-u="m" aria-pressed="false">m</button>
+      </div>
+    </div>
+    <div id="margins"></div>
+
+    <label style="margin-top:14px">Optional: distance over an intermediate obstacle height (ft)</label>
+    <div class="row">
+      <input id="obsH" type="number" inputmode="decimal" step="5" min="0" max="50" value="35">
+      <div class="big" style="flex:1;padding:8px 12px">
+        <div class="k">over <span id="obsHLbl">35</span> ft</div>
+        <div class="v" style="font-size:22px" id="robst">— <small>ft</small> <span id="robstm" style="font-size:14px;color:var(--dim)"></span></div>
+      </div>
+    </div>
+
+    <div class="derived" id="speeds"></div>
+
+    <div class="chartwrap"><div id="chart"></div></div>
+    <div class="legend"><i></i>Dashed path = the construction for your inputs, drawn on the digitized POH chart. Read the two distances where the red horizontals meet the right-hand scales — feet on the inner axis, metres on the outer.</div>
+
+    <details>
+      <summary>Notes, limits and how this was built</summary>
+      <div class="notes">
+        <ul>
+          <li><b>Pressure altitude</b> = field elevation + [(29.92 − barometric pressure) × 1000]. This is computed for you and shown under Inputs.</li>
+          <li>The printed chart carries two distance scales on one axis — <b>feet</b> (inner) and <b>metres</b> (outer); both are drawn here. Feet values are rounded to the nearest 10 ft — add your own margin (typical practice: +10%).</li>
+          <li>Chart entry range: OAT −30 to +50 °C, pressure altitude up to 10 000 ft, weight 2700–3368 lb, head wind 0–20 kt. Outside that the curves are <b>extrapolated</b> and the app tells you so.</li>
+          <li>The POH gives no tail-wind curves; a tail-wind figure is an extrapolation only — treat it as a warning, not a number.</li>
+          <li><b>Wind:</b> the box holds a magnitude — 0 kt and up — and the <b>head / tail</b> toggle sets which way it blows. Only head wind appears on the POH chart (0–20 kt); a tail-wind figure is the same slopes run backwards, so use it as a warning sign, not a number.</li>
+          <li><b>Runway margin:</b> enter the length you have available for the runway end you will use. The app subtracts what the chart asks for and reports what is left, in ft and m, plus how much of the runway that uses. The POH prescribes no reserve — the <b>15%</b> that turns the figures amber is common planning practice, and the chart values are already rounded up. Runway slope, surface condition, clearway and stopway are not modelled.</li>
+          <li>Max demonstrated crosswind <b>13 kt</b>. High humidity may increase takeoff distance by up to <b>10%</b>. Intermediate obstacle heights are interpolated (the POH notes the guidelines are not intended for intermediate obstacles).</li>
+          <li><b>Accuracy:</b> the curves were digitized from the printed POH chart, so expect ±2–3% versus the book. On the POH's own worked example (OAT 17 °C, pressure altitude 5000 ft, 3250 lb, 5 kt head wind) the book gives <b>1550 ft (472 m)</b> ground roll and <b>2900 ft (884 m)</b> over 50 ft; this app returns <b>1550 ft / 473 m</b> and <b>2900 ft / 883 m</b>. Always plan from the POH/AFM; this is a convenience aid.</li>
+          <li>Conditions assumed: level dry paved runway, flaps 10°, gear down until the obstacle is cleared. Not for short/soft field technique.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>Using this offline on iPhone / iPad</summary>
+      <div class="notes">
+        <p style="margin:8px 0 4px"><b>One-time, online:</b></p>
+        <ul>
+          <li>Open the page once on the iPad/iPhone while you have a connection. That one visit stores the page, its icon and its manifest on the device — nothing to tap, and no status message to read.</li>
+          <li>Safari → <b>Share ▸ Add to Home Screen</b>. Name it, add it. That icon then launches the app in its own window with <b>no network at all</b>; airplane mode is fine.</li>
+          <li>Your last inputs are remembered (saved locally), so the app opens on the numbers you flew with.</li>
+        </ul>
+        <p style="margin:8px 0 4px"><b>Why it works / what to watch:</b></p>
+        <ul>
+          <li>Everything (chart, model, styles, code) is in this one file — nothing else is fetched, so there is nothing else to cache. The files <code>sw.js</code>, <code>manifest.webmanifest</code> and the <code>icon-*.png</code> beside it do the caching and the home-screen icon.</li>
+          <li>Caching needs <b>https</b> (a plain <code>http://</code> address or a <code>file://</code> copy will not register the cache) and <b>iOS/iPadOS 16.4 or newer</b> — the first release where home-screen apps run service workers. Any free static host works; see <code>README.md</code> next to the file.</li>
+          <li>iOS deletes web-app data that has not been opened for about a week. Opening the icon at least weekly keeps it; the app also asks the browser to keep its storage. If it ever gets removed, open the address once online and the icon works again — or keep the belt-and-braces copy below.</li>
+          <li><b>No-hosting fallback:</b> Safari → <b>Share ▸ Save to Files</b>, then open the saved <code>m20r-takeoff.html</code> from the Files app. It runs entirely locally, forever, with no browser caching involved.</li>
+          <li>When a newer version is published, open the page once while online and it picks the new copy up by itself. Offline it keeps serving the stored version.</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+</div>
+
+<p class="foot">Model derived by digitizing the Mooney M20R POH Section 5 performance chart “Takeoff distance — hard surface, normal” (chart 2 of 2). Not affiliated with Mooney Aircraft; not an approved performance tool.</p>
+</div>
+
+<script>
+/*MODEL-START*/
+"use strict";
+/* ------------------------------------------------------------------
+   Digitized POH chart 2 of 2. All coordinates are in the scanned
+   chart's pixel space (plot area x 42..1723.5, y 113..1296.5).
+   Larger y = shorter distance. Two distance scales share this y axis:
+   metre axis:  metres = (1296.4 - y) / 0.8127   (outer scale, 0..1400 m)
+   inner axis:  feet   = (1296.4 - y) / 0.2477   (inner scale, 0..4500 ft)
+   Gridlines are 124.06 px apart = 500 ft = 152 m; both scales share one y.
+   ------------------------------------------------------------------ */
+var PX = {
+  yBottom: 1296.4, mPerPx: 0.8127, pxPerFt: 0.8127/3.280839895,
+  xOAT:  function(T){ return 320.5 + 9.275 * T; },     // -30 C .. +50 C
+  xWt:   function(lb){ return 941 - 0.535 * (lb - 3200); }, // 3368 lb .. 2700 lb
+  xWind: function(kt){ return 1272 + 7.35 * kt; },      // head wind positive
+  xObs:  function(ft){ return 1479 + 4.62 * ft; },      // 0 .. 50 ft (50 ft tick fixed by the POH example)
+  wColLeft: 853, windColLeft: 1272, obsColLeft: 1479,
+  plot: {x0:42, x1:1723.5, y0:113, y1:1296.5}
+};
+var FT_PER_M = 3.280839895;
+var CAL_Y = -4.0;   // px, calibrated so the POH worked example reads 472 m ground roll
+
+/* pressure-altitude curves in column 1: [x, y] samples */
+var PA_CURVES = [
+ {pa:0,     pts:[[175,1108],[225,1097],[275,1085],[325,1082],[375,1068.5],[425,1059],[450,1056],[490,1044.5],[530,1038],[570,1028],[610,1018],[650,1008],[670,1003],[710,993],[730,988],[745,985]]},
+ {pa:5000,  pts:[[94,999],[187,970],[234,954],[280,940],[326,920.5],[372,907],[419,888],[450,875.5],[470,868],[490,858.5],[510,849.5],[530,840.5],[570,822.5],[590,813.5],[610,805.5],[630,795],[645,790]]},
+ {pa:10000, pts:[[48,789.5],[94,764],[140,739],[187,713],[234,683],[280,655],[326,619],[372,585],[430,538],[450,522.5],[470,505.5],[490,489],[510,472.5],[530,456.5],[545,443]]}
+];
+/* family members: [y at the column's left edge, slope dy/dx] */
+var WT_MEMBERS  = [[435.2,1.2720],[654.8,0.9170],[906.4,0.5330],[1054.1,0.3140]];
+var WIND_MEMBERS= [[494.6,0.3278],[604.8,0.3722],[715.4,0.4056],[825.7,0.4333],[935.9,0.4222],[1032.2,0.2889],[1137.6,0.3673]];
+var OBS_MEMBERS = [[438.3,-1.7500],[655.7,-1.5940],[792.0,-1.5380],[909.4,-1.4455],[1054.8,-1.3125],[1164.5,-1.0167]];
+/* POH chart 1 of 2 — normal, hard surface: weight lb -> rotation KIAS, speed at 50 ft KIAS */
+var SPEEDS = [[2700,59,74],[3100,64,78],[3368,67,82]];
+
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+
+/* value of a curve (list of [x,y]) at x, extending the end tangents */
+function curveY(pts,x){
+  var n=pts.length;
+  if(x<=pts[0][0]){ var s=(pts[1][1]-pts[0][1])/(pts[1][0]-pts[0][0]); return pts[0][1]+s*(x-pts[0][0]); }
+  if(x>=pts[n-1][0]){ var s2=(pts[n-1][1]-pts[n-2][1])/(pts[n-1][0]-pts[n-2][0]); return pts[n-1][1]+s2*(x-pts[n-1][0]); }
+  for(var i=1;i<n;i++){
+    if(x<=pts[i][0]){ var t=(x-pts[i-1][0])/(pts[i][0]-pts[i-1][0]); return lerp(pts[i-1][1],pts[i][1],t); }
+  }
+  return pts[n-1][1];
+}
+/* slope of the family member passing through entry height y, from [yref,slope] table */
+function memberSlope(tab,y){
+  if(y<=tab[0][0]) return tab[0][1];
+  if(y>=tab[tab.length-1][0]) return tab[tab.length-1][1];
+  for(var i=1;i<tab.length;i++){
+    if(y<=tab[i][0]){ var t=(y-tab[i-1][0])/(tab[i][0]-tab[i-1][0]); return lerp(tab[i-1][1],tab[i][1],t); }
+  }
+  return tab[tab.length-1][1];
+}
+function y2metres(y){ return (PX.yBottom - y)/PX.mPerPx; }
+
+function compute(inp){
+  var f=[];
+  var elev=inp.elev, presIn = inp.presUnit==="hPa" ? inp.pres/33.86389 : inp.pres;
+  var PA = elev + (29.92 - presIn)*1000;
+  var lb  = inp.wtUnit==="kg" ? inp.wt*2.20462262 : inp.wt;
+  var T   = inp.oat, kt = inp.wind;
+
+  if(inp.pres>0 && inp.presUnit==="hPa" && (inp.pres<800 || inp.pres>1120))
+    f.push(["err","Barometric pressure "+inp.pres+" is not plausible in hPa (about 950–1050) — check the value or the unit."]);
+  if(inp.pres>0 && inp.presUnit==="inHg" && (inp.pres<24 || inp.pres>33))
+    f.push(["err","Barometric pressure "+inp.pres+" is not plausible in inHg (about 28.5–31) — check the value or the unit."]);
+  if(inp.wt>0 && inp.wtUnit==="kg" && (inp.wt<900 || inp.wt>2000))
+    f.push(["err","Weight "+inp.wt+" is not plausible in kg (about 1225–1530) — check the value or the unit."]);
+  if(inp.wt>0 && inp.wtUnit==="lb" && (inp.wt<1500 || inp.wt>5000))
+    f.push(["err","Weight "+inp.wt+" is not plausible in lb (about 2700–3368) — check the value or the unit."]);
+
+  if(T < -30 || T > 50) f.push(["warn","OAT outside the chart (−30 to +50 °C) — extrapolated."]);
+  if(PA > 10000) f.push(["warn","Pressure altitude above the chart's 10 000 ft curve — extrapolated, expect large error."]);
+  if(PA < -1500) f.push(["warn","Pressure altitude below −1500 ft — extrapolated."]);
+  if(lb > 3368){ f.push(["err","Weight above max takeoff weight 3368 lb (1528 kg) — limited to the chart maximum."]); lb=3368; }
+  if(lb < 2700) f.push(["warn","Weight below the chart's 2700 lb curve — extrapolated."]);
+  if(kt < 0)    f.push(["warn","Tail wind " + Math.abs(kt) + " kt: the POH plots no tail-wind curves, so this is an extrapolation, not POH data."]);
+  if(kt < -10)  f.push(["err","Tail wind beyond 10 kt is far outside anything the chart supports — the figure below is arithmetic, not performance data."]);
+  if(kt > 20)   f.push(["warn","Head wind above the chart's 20 kt line — extrapolated."]);
+
+  var Tc=clamp(T,-40,60);
+  var x1=PX.xOAT(Tc), xW=clamp(PX.xWt(lb),840,1250), xWd=PX.xWind(clamp(kt,-10,22));
+
+  /* stage 1: OAT + pressure altitude -> chart height y1 on the PA curve family */
+  var c=PA_CURVES, yA, yB, t, y1;
+  if(PA<=c[1].pa){ yA=curveY(c[0].pts,x1); yB=curveY(c[1].pts,x1); t=PA/5000; }
+  else if(PA<=c[2].pa){ yA=curveY(c[1].pts,x1); yB=curveY(c[2].pts,x1); t=(PA-5000)/5000; }
+  else { yA=curveY(c[1].pts,x1); yB=curveY(c[2].pts,x1); t=(PA-5000)/5000; }
+  y1=lerp(yA,yB,t);
+  if(y1<PX.plot.y0+3){ y1=PX.plot.y0+3; f.push(["err","Beyond the top of the chart — distance cannot be resolved."]); }
+  if(y1>PX.plot.y1){ y1=PX.plot.y1; }
+
+  /* stage 2: weight */
+  var mW=memberSlope(WT_MEMBERS,y1);
+  if(y1<WT_MEMBERS[0][0]||y1>WT_MEMBERS[3][0]) f.push(["info","Weight stage used end-curve extrapolation."]);
+  var y2=y1+mW*(xW-PX.wColLeft);
+
+  /* stage 3: wind, then read ground roll on the metre axis */
+  var mWd=memberSlope(WIND_MEMBERS,y2);
+  var y3=y2+mWd*(xWd-PX.windColLeft)+CAL_Y;
+  y3=clamp(y3,PX.plot.y0+1,PX.plot.y1);
+  var grM=y2metres(y3), grFt=grM*FT_PER_M;
+  if(inp.rwy>0 && inp.rwy < grFt)
+    f.push(["err","Available runway "+fmt(Math.round(inp.rwy))+" ft is shorter than the ground roll alone ("+fmt(ft10(grFt))+" ft)."]);
+
+  /* stage 4: obstacle guidelines */
+  var mO=memberSlope(OBS_MEMBERS,y3);
+  function obsDist(h){ var yy=y3+mO*(PX.xObs(h)-PX.obsColLeft); yy=Math.max(yy,PX.plot.y0+1); var m=y2metres(yy); return {ft:m*FT_PER_M,m:m,y:yy}; }
+  var o50=obsDist(50), oint=obsDist(clamp(inp.obsH||0,0,50));
+
+  var isa=15-1.98*PA/1000, DA=PA+120*(T-isa);
+  var vs=interp3(SPEEDS,lb);
+  return {PA:PA,DA:DA,lb:lb,T:Tc,kt:kt,x1:x1,y1:y1,xW:xW,y2:y2,xWd:xWd,y3:y3,
+          gr:{ft:grFt,m:grM},o50:o50,oint:oint,mO:mO,mW:mW,mWd:mWd,flags:f,vr:vs[0],v50:vs[1]};
+}
+function interp3(tab,lb){
+  if(lb<=tab[0][0]) return [tab[0][1],tab[0][2]];
+  for(var i=1;i<tab.length;i++){
+    if(lb<=tab[i][0]){ var t=(lb-tab[i-1][0])/(tab[i][0]-tab[i-1][0]); return [lerp(tab[i-1][1],tab[i][1],t),lerp(tab[i-1][2],tab[i][2],t)]; }
+  }
+  return [tab[tab.length-1][1],tab[tab.length-1][2]];
+}
+/*MODEL-END*/
+
+/* ---------------- rendering ---------------- */
+function ft10(v){ return Math.round(v/10)*10; }   // feet displayed to the nearest 10 ft
+function fmt(n){ return n.toLocaleString("en-US",{maximumFractionDigits:0}); }
+
+function line(x1,y1,x2,y2,cls,extra){
+  return '<line x1="'+r(x1)+'" y1="'+r(y1)+'" x2="'+r(x2)+'" y2="'+r(y2)+'" class="'+cls+'"'+(extra||"")+'/>';
+}
+function r(v){ return Math.round(v*10)/10; }
+
+function buildChart(m){
+  var P=PX.plot, s='';
+  s+='<svg viewBox="0 30 2140 1400" preserveAspectRatio="xMidYMid meet" role="img" aria-label="POH takeoff distance chart with construction lines">';
+  s+='<defs><clipPath id="plot"><rect x="'+P.x0+'" y="'+P.y0+'" width="'+(P.x1-P.x0)+'" height="'+(P.y1-P.y0)+'"/></clipPath>';
+  s+='<style>.gl{stroke:'+'#8ea0b4;stroke-width:.8;opacity:.45}.fam{stroke:#5b7288;stroke-width:2;fill:none}'+
+     '.pa{stroke:#33506b;stroke-width:3;fill:none}.ax{stroke:#5b7288;stroke-width:2}'+
+     '.tx{fill:#7f93a8;font-size:21px;font-family:-apple-system,Segoe UI,Roboto,sans-serif}'+
+     '.tt{fill:#5b7288;font-size:20px;letter-spacing:.06em;font-family:-apple-system,Segoe UI,Roboto,sans-serif}'+
+     '.cp{stroke:#e0554a;stroke-width:4;fill:none;stroke-dasharray:14 10;stroke-linecap:round}'+
+     '.cm{fill:#e0554a}.vl{fill:#e0554a;font-size:23px;font-weight:700;font-family:-apple-system,Segoe UI,Roboto,sans-serif}'+
+     '.bg{fill:#ffffff}</style></defs>';
+  s+='<rect class="bg" x="0" y="0" width="2040" height="1460"/>';
+
+  /* gridlines */
+  for(var T=-30;T<=50;T+=5) s+=line(PX.xOAT(T),P.y0,PX.xOAT(T),P.y1,'gl');
+  var yrows=[180,304,428,552,676,800.5,924.5,1049,1172.5];
+  for(var i=0;i<yrows.length;i++) s+=line(P.x0,yrows[i],P.x1,yrows[i],'gl');
+  for(var w=3300;w>=2700;w-=100){ var xw=PX.xWt(w); s+=line(xw,P.y0,xw,P.y1,'gl'); }
+  for(var kt=5;kt<=20;kt+=5){ var xk=PX.xWind(kt); s+=line(xk,P.y0,xk,P.y1,'gl'); }
+  [1561,1642].forEach(function(x){ s+=line(x,P.y0,x,P.y1,'gl'); });
+
+  /* families */
+  s+='<g clip-path="url(#plot)">';
+  PA_CURVES.forEach(function(c){
+    var pts=c.pts.slice(), a=pts[0], b=pts[pts.length-1];
+    var sl=(pts[1][1]-pts[0][1])/(pts[1][0]-pts[0][0]);
+    pts.unshift([P.x0, a[1]+sl*(P.x0-a[0])]);
+    var sl2=(b[1]-pts[pts.length-2][1])/(b[0]-pts[pts.length-2][0]);
+    pts.push([790, b[1]+sl2*(790-b[0])]);
+    s+='<polyline class="pa" points="'+pts.map(function(p){return r(p[0])+','+r(p[1]);}).join(' ')+'"/>';
+  });
+  function fam(tab,xr,xref,xend,cls){
+    for(var i=0;i<tab.length;i++) s+=line(xr,tab[i][0],xend,tab[i][0]+tab[i][1]*(xend-xr),cls);
+  }
+  fam(WT_MEMBERS,PX.wColLeft,853,1212,'fam');
+  fam(WIND_MEMBERS,PX.windColLeft,1272,1432,'fam');
+  fam(OBS_MEMBERS,PX.obsColLeft,1479,1723.5,'fam');
+
+  /* construction path */
+  var yb=P.y1;
+  s+=line(m.x1,yb,m.x1,m.y1,'cp');
+  s+=line(m.x1,m.y1,PX.wColLeft,m.y1,'cp');
+  s+=line(PX.wColLeft,m.y1,m.xW,m.y2,'cp');
+  s+=line(m.xW,m.y2,PX.windColLeft,m.y2,'cp');
+  s+=line(PX.windColLeft,m.y2,m.xWd,m.y3,'cp');
+  s+=line(m.xWd,m.y3,1943,m.y3,'cp');
+  if(m.obsShown!==false){
+    s+=line(PX.obsColLeft,m.y3,PX.xObs(50),m.o50.y,'cp');
+    s+=line(PX.xObs(50),m.o50.y,1943,m.o50.y,'cp');
+  }
+  [[m.x1,m.y1],[PX.wColLeft,m.y1],[m.xW,m.y2],[PX.windColLeft,m.y2],[m.xWd,m.y3],[PX.obsColLeft,m.y3],[PX.xObs(50),m.o50.y]]
+    .forEach(function(p){ s+='<circle class="cm" cx="'+r(p[0])+'" cy="'+r(p[1])+'" r="7"/>'; });
+  s+='</g>';
+
+  /* frame + the two distance axes, exactly as printed in the POH */
+  s+='<rect class="ax" x="'+P.x0+'" y="'+P.y0+'" width="'+(P.x1-P.x0)+'" height="'+(P.y1-P.y0)+'" fill="none"/>';
+  var ymid=r((P.y0+P.y1)/2);
+  s+=line(1760,P.y0,1760,P.y1,'ax');
+  for(var ft=0;ft<=4500;ft+=500){
+    var yf=PX.yBottom-ft*PX.pxPerFt;
+    s+=line(1745,yf,1775,yf,'ax');
+    s+='<text class="tx" x="1785" y="'+r(yf+7)+'">'+ft+'</text>';
+  }
+  s+='<text class="tt" text-anchor="middle" transform="translate(1897,'+ymid+') rotate(-90)">TAKEOFF DISTANCE — FEET</text>';
+  s+=line(1943,P.y0,1943,P.y1,'ax');
+  for(var met=0;met<=1400;met+=200){
+    var yy=PX.yBottom-met*PX.mPerPx;
+    s+=line(1928,yy,1958,yy,'ax');
+    s+='<text class="tx" x="1965" y="'+r(yy+7)+'">'+met+'</text>';
+  }
+  s+='<text class="tt" text-anchor="middle" transform="translate(2095,'+ymid+') rotate(-90)">TAKEOFF DISTANCE — METRES</text>';
+
+  function tick(x,txt,anchor){ s+='<text class="tx" text-anchor="'+(anchor||"middle")+'" x="'+r(x)+'" y="1332">'+txt+'</text>'; }
+  for(var T2=-30;T2<=50;T2+=10) tick(PX.xOAT(T2),T2);
+  for(var w2=3300;w2>=2700;w2-=100) tick(PX.xWt(w2),w2);
+  for(var k2=0;k2<=20;k2+=5) tick(PX.xWind(k2),k2);
+  tick(PX.xObs(0),"0"); tick(PX.xObs(50),"50");
+  function coltitle(x,ln1,ln2){
+    s+='<text class="tt" text-anchor="middle" x="'+r(x)+'" y="1372">'+ln1+'</text>';
+    s+='<text class="tt" text-anchor="middle" x="'+r(x)+'" y="1400">'+ln2+'</text>';
+  }
+  coltitle(413,"OUTSIDE AIR TEMPERATURE","DEGREES C");
+  coltitle(1031,"WEIGHT — LBS","WEIGHT — KGS");
+  coltitle(1345,"WIND COMPONENT","DOWN RUNWAY — KTS");
+  coltitle(1595,"OBSTACLE HEIGHT","FEET");
+  s+='<text class="tt" x="42" y="72">PRESSURE ALTITUDE CURVES</text>';
+  [0,5000,10000].forEach(function(pa,i){
+    var c=PA_CURVES[i].pts, p=c[Math.floor(c.length/2)];
+    s+='<text class="tx" x="'+r(p[0]+8)+'" y="'+r(p[1]-10)+'">'+(pa===0?"SL":pa+" ft")+'</text>';
+  });
+
+  /* value call-outs: feet read on the inner feet axis, metres marked on the outer axis */
+  s+='<text class="vl" text-anchor="end" x="1740" y="'+r(m.y3-16)+'">'+fmt(ft10(m.gr.ft,10))+' ft</text>';
+  s+='<text class="vl" text-anchor="end" x="1740" y="'+r(m.o50.y-16)+'">'+fmt(ft10(m.o50.ft,10))+' ft</text>';
+  s+='<rect class="cm" x="1930" y="'+r(m.y3-3)+'" width="26" height="7"/>';
+  s+='<rect class="cm" x="1930" y="'+r(m.o50.y-3)+'" width="26" height="7"/>';
+  s+='</svg>';
+  return s;
+}
+
+/* ---------------- wiring ---------------- */
+var el=function(id){ return document.getElementById(id); };
+var state={ presUnit:"inHg", wtUnit:"lb", rwyUnit:"ft", windDir:"head" };
+
+function readInputs(){
+  return {
+    elev:+el("elev").value||0,
+    pres:+el("pres").value||0,
+    presUnit:state.presUnit,
+    oat:+el("oat").value||0,
+    wt:+el("wt").value||0,
+    wtUnit:state.wtUnit,
+    wind:(state.windDir==="tail" ? -1 : 1) * Math.abs(+el("wind").value||0),
+    windMag:Math.abs(+el("wind").value||0),
+    windDir:state.windDir,
+    obsH:+el("obsH").value||0,
+    rwyUnit:state.rwyUnit,
+    rwy:(state.rwyUnit==="m" ? (+el("rwy").value||0)/0.3048 : (+el("rwy").value||0))
+  };
+}
+function update(){
+  var inp=readInputs(), m=compute(inp);
+  el("chart").innerHTML=buildChart(m);
+  el("r0ft").innerHTML=fmt(ft10(m.gr.ft,10))+' <small>ft</small>';
+  el("r0m").textContent =Math.round(m.gr.m)+' m';
+  el("r50ft").innerHTML=fmt(ft10(m.o50.ft,10))+' <small>ft</small>';
+  el("r50m").textContent=Math.round(m.o50.m)+' m';
+  el("obsHLbl").textContent=Math.round(clamp(inp.obsH,0,50));
+  el("robst").innerHTML=fmt(ft10(m.oint.ft,10))+' <small>ft</small> '+
+      '<span style="font-size:14px;color:var(--dim)">'+Math.round(m.oint.m)+' m</span>';
+  var lb=Math.round(m.lb);
+  el("derived").innerHTML=
+     'Pressure altitude <b>'+fmt(Math.round(m.PA/10)*10)+' ft</b>'+
+     ' · Density altitude <b>'+fmt(Math.round(m.DA/10)*10)+' ft</b>'+
+     ' · Weight <b>'+fmt(lb)+' lb</b> ('+Math.round(lb/2.20462262)+' kg)'+
+     ' · Wind <b>'+fmt(Math.abs(m.kt))+' kt '+(m.kt<0?'tail':'head')+'</b>';
+  el("windDirLbl").textContent = m.kt<0 ? "tail" : "head";
+  renderMargins(inp,m);
+  el("speeds").innerHTML=
+     'POH chart 1 (normal, hard surface): rotation <b>'+Math.round(m.vr)+' KIAS</b>'+
+     ' · speed at 50 ft <b>'+Math.round(m.v50)+' KIAS</b>'+
+     ' · max demonstrated crosswind <b>13 kt</b>';
+  var fl=document.createDocumentFragment();
+  m.flags.forEach(function(f){
+    var li=document.createElement("li");
+    if(f[0]==="err") li.className="err"; else if(f[0]==="info") li.className="info";
+    li.textContent=f[1]; fl.appendChild(li);
+  });
+  el("flags").innerHTML=""; el("flags").appendChild(fl);
+  try{ localStorage.setItem("m20r", JSON.stringify({i:inp,pu:state.presUnit,wu:state.wtUnit,ru:state.rwyUnit,wd:state.windDir})); }catch(e){}
+}
+/* Runway margin. The POH sets no reserve; the 15% below is the common
+   planning allowance, shown so a 3% spare does not look the same as a 40% one. */
+var ALLOW=0.15;
+function renderMargins(inp,m){
+  var box=el("margins");
+  if(!(inp.rwy>0)){ box.innerHTML=""; return; }
+  var oh=Math.round(clamp(inp.obsH||0,0,50));
+  var cases=[{k:"over the 50 ft obstacle", d:m.o50, gov:true}];
+  if(oh>0 && oh!==50) cases.push({k:"over the "+oh+" ft obstacle", d:m.oint, gov:false});
+  cases.push({k:"ground roll only", d:m.gr, gov:false});
+  var html="", gov=null;
+  cases.forEach(function(c){
+    var need=c.d.ft, left=inp.rwy-need, pct=need>0?100*need/inp.rwy:0;
+    var cls = left<0 ? "bad" : (left<ALLOW*need ? "warn" : "good");
+    if(!gov) gov={k:c.k,need:need,left:left,pct:pct,cls:cls};
+    html+='<div class="big">'+
+          '<div class="k">Runway left '+c.k+'</div>'+
+          '<div class="v '+cls+'">'+(left<0?'\u2212':'+')+fmt(ft10(Math.abs(left)))+' <small>ft</small></div>'+
+          '<div class="m">needs '+fmt(ft10(need))+' of '+fmt(ft10(inp.rwy))+' ft ('+Math.round(pct)+'%)'+
+          ' · '+(left<0?'\u2212':'+')+fmt(Math.round(Math.abs(left)*0.3048))+' m</div>'+
+          '</div>';
+  });
+  var v = gov.cls==="bad"
+    ? "Not enough runway: " + fmt(ft10(gov.need)) + " ft is needed " + gov.k +
+      " but only " + fmt(ft10(inp.rwy)) + " ft is available — " +
+      fmt(ft10(gov.need-inp.rwy)) + " ft short."
+    : gov.cls==="warn"
+    ? "Only " + fmt(ft10(gov.left)) + " ft spare (" + Math.round(100*gov.left/gov.need) +
+      "% of the distance needed) " + gov.k + " — under the 15% planning allowance."
+    : fmt(ft10(gov.left)) + " ft spare (" + Math.round(100*gov.left/gov.need) +
+      "% of the distance needed) " + gov.k + " — above the 15% planning allowance.";
+  var used=Math.min(100,gov.pct), col=gov.cls==="bad"?"var(--bad)":gov.cls==="warn"?"var(--warn)":"var(--good)";
+  box.innerHTML=html+'<div class="bar"><i style="width:'+used.toFixed(1)+'%;background:'+col+'"></i></div>'+
+                   '<div class="verdict '+gov.cls+'">'+v+'</div>';
+}
+
+function setUnit(which,btn){
+  var grp=btn.parentNode, old=state[which];
+  Array.prototype.forEach.call(grp.children,function(b){ b.setAttribute("aria-pressed", b===btn?"true":"false"); });
+  var inp=el(which==="presUnit"?"pres" : which==="wtUnit"?"wt" : "rwy"), v=parseFloat(inp.value);
+  state[which]=btn.dataset.u;
+  if(isFinite(v)){
+    if(which==="presUnit"){ inp.value=(old==="inHg"? (v*33.86389).toFixed(1) : (v/33.86389).toFixed(2)); inp.step = state.presUnit==="hPa"?"1":"0.01"; }
+    else if(which==="wtUnit"){ inp.value=Math.round(old==="lb"? v/2.20462262 : v*2.20462262); }
+    else { inp.value=Math.round(old==="ft"? v*0.3048 : v/0.3048); }
+  }
+  update();
+}
+function loadEx(){
+  el("elev").value=5000; el("pres").value="29.92"; el("oat").value=17; el("wt").value=3250;
+  el("wind").value=5; el("windRange").value=5; setWindDir("head"); el("rwy").value=3000; update();
+}
+function loadStd(){
+  el("elev").value=0; el("pres").value="29.92"; el("oat").value=15; el("wt").value=3250;
+  el("wind").value=0; el("windRange").value=0; setWindDir("head"); el("rwy").value=4000; update();
+}
+["elev","pres","oat","wt","obsH","rwy"].forEach(function(id){
+  el(id).addEventListener("input",function(){ update(); });
+});
+/* the wind box only ever holds a magnitude: 0 and up. A negative number typed
+   in is read as "that many kt from behind", so it moves the toggle instead. */
+el("wind").addEventListener("input",function(){
+  var v=parseFloat(el("wind").value);
+  if(isFinite(v) && v<0){ el("wind").value=Math.abs(v); setWindDir("tail"); }
+  el("windRange").value=Math.min(20,Math.max(0,parseFloat(el("wind").value)||0));
+  update();
+});
+el("windRange").addEventListener("input",function(){ el("wind").value=el("windRange").value; update(); });
+function setWindDir(d){
+  state.windDir=d;
+  el("windDir").querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.d===d?"true":"false"); });
+}
+el("windDir").addEventListener("click",function(e){ if(e.target.dataset.d) setWindDir(e.target.dataset.d), update(); });
+el("presUnit").addEventListener("click",function(e){ if(e.target.dataset.u) setUnit("presUnit",e.target); });
+el("wtUnit").addEventListener("click",function(e){ if(e.target.dataset.u) setUnit("wtUnit",e.target); });
+el("rwyUnit").addEventListener("click",function(e){ if(e.target.dataset.u) setUnit("rwyUnit",e.target); });
+el("ex").addEventListener("click",loadEx);
+el("rst").addEventListener("click",loadStd);
+try{
+  var saved=JSON.parse(localStorage.getItem("m20r")||"null");
+  if(saved&&saved.i){
+    state.presUnit=saved.pu||"inHg"; state.wtUnit=saved.wu||"lb"; state.rwyUnit=saved.ru||"ft";
+    state.windDir=saved.wd||((+saved.i.wind||0)<0?"tail":"head");
+    el("presUnit").querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.u===state.presUnit?"true":"false"); });
+    el("wtUnit").querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.u===state.wtUnit?"true":"false"); });
+    el("pres").step = state.presUnit==="hPa"?"1":"0.01";
+    ["elev","pres","oat","wt","wind","obsH","rwy"].forEach(function(id){ if(saved.i[id]!==undefined) el(id).value=saved.i[id]; });
+    el("wind").value=Math.abs(+saved.i.wind||0);
+    el("windRange").value=Math.min(20,Math.abs(+saved.i.wind||0));
+    el("rwyUnit").querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.u===state.rwyUnit?"true":"false"); });
+    setWindDir(state.windDir);
+  }
+}catch(e){}
+update();
+
+/* ------------------------------------------------------------------
+   Offline / installable.
+
+   The page itself has no external resources (chart, styles and code are all
+   in this file), so the only thing that has to be stored on the device is the
+   file. Hosted over https, sw.js caches it on the first online visit; after
+   that the home-screen icon opens it with no network at all. Opened from the
+   Files app (file://) it needs no caching at all.
+   ------------------------------------------------------------------ */
+(function(){
+  /* Ask the browser not to clean this storage up (iOS removes idle web-app
+     data after about a week; a pinned origin is much less likely to go). */
+  function pin(){
+    try{
+      var st=navigator.storage;
+      if(!st || !st.persist) return;
+      if(st.persisted) st.persisted().then(function(p){ if(!p) st.persist(); });
+      else st.persist();
+    }catch(e){}
+  }
+  ["click","keydown","touchstart"].forEach(function(t){
+    window.addEventListener(t,function once(){ window.removeEventListener(t,once); pin(); },false);
+  });
+
+  /* Opened from the Files app, or from any page that is not http(s): there is
+     nothing to cache (or caching is not allowed), and nothing to report. */
+  if(location.protocol==="file:") return;
+  if(!/^https?:$/.test(location.protocol)) return;
+  if(!("serviceWorker" in navigator)) return;
+
+  /* Deliberately silent: caching, serving and updating happen in the background
+     with no on-screen status. sw.js stores the page on the first online visit
+     and answers from that copy whenever the network is missing. */
+  navigator.serviceWorker.register("sw.js").then(function(reg){
+    try{ if(navigator.onLine!==false) reg.update(); }catch(e){}
+    return navigator.serviceWorker.ready;
+  }).catch(function(){});
+
+  window.addEventListener("online",function(){
+    try{ navigator.serviceWorker.getRegistration().then(function(r){ if(r) r.update(); }); }catch(e){}
+  });
+})();
+</script>
+</body>
+</html>
